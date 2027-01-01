@@ -264,3 +264,9 @@ deleting the installed files. Your saved themes and the font stay. To remove tho
 rm -r ~/.config/terminal-decorator
 rm ~/Library/Fonts/CascadiaCodeNF-*.ttf
 ```
+
+---
+
+## Licence
+
+[MIT](LICENSE). Use it, change it and share it freely; just keep the licence notice.
