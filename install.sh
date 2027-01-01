@@ -18,7 +18,7 @@ FONT_FALLBACK_URL="https://github.com/microsoft/cascadia-code/releases/download/
 MARK_BEGIN="# >>> terminal-decorator >>>"
 MARK_END="# <<< terminal-decorator <<<"
 
-LINK=0 SKIP_FONT=0 SKIP_TERMINAL=0 LESS_FIX=1 SWITCH_SHELL=0 UNINSTALL=0 YES=0
+LINK=0 SKIP_FONT=0 SKIP_TERMINAL=0 LESS_FIX=1 SWITCH_SHELL=0 UNINSTALL=0 YES=0 FILES_ONLY=0
 PROFILE="" FONT_SIZE=12
 
 # ── output helpers ──────────────────────────────────────────────────────────
@@ -50,6 +50,7 @@ Usage: ./install.sh [options]
   --font-size N      Font size for that profile (default: $FONT_SIZE)
   --no-less-fix      Don't add LESSUTFCHARDEF (lets 'less' show Nerd Font icons)
   --switch-shell     If your login shell isn't zsh, switch it to zsh (chsh)
+  --files-only       Only copy the theme files (used by 'td update')
   --uninstall        Remove the hook from ~/.zshrc (asks before deleting files)
   -y, --yes          Answer yes to every question
   -h, --help         This help
@@ -66,6 +67,7 @@ while [ $# -gt 0 ]; do
     --font-size)     FONT_SIZE=${2:?--font-size needs a number}; shift ;;
     --no-less-fix)   LESS_FIX=0 ;;
     --switch-shell)  SWITCH_SHELL=1 ;;
+    --files-only)    FILES_ONLY=1 SKIP_FONT=1 SKIP_TERMINAL=1 ;;
     --uninstall)     UNINSTALL=1 ;;
     -y|--yes)        YES=1 ;;
     -h|--help)       usage; exit 0 ;;
@@ -228,6 +230,7 @@ else
   ok "copied to $INSTALL_DIR"
   info "your own themes & saved choices live in ~/.config/terminal-decorator (never overwritten)"
 fi
+[ "$FILES_ONLY" = 1 ] && exit 0
 
 # ═════════════════════════════════════════════════════════════════════════════
 #  5. Hook into zsh (~/.zshrc)

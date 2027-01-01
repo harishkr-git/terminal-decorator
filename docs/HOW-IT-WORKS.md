@@ -107,6 +107,7 @@ add-zsh-hook precmd build_prompt
 4. Finds the real `git` binary (see [Design notes](#design-notes-and-lessons-learned)).
 5. Registers the `preexec` and `precmd` hooks, the `zle-line-finish` widget and `TRAPWINCH`.
 6. Prints the startup banner once per window. An exported `_TD_BANNER_SHOWN` stops nested shells from repeating it.
+7. In the first terminal of the day, looks up the latest GitHub release in the background, so startup doesn't wait. If there's a newer one, a line appears above the next prompt.
 
 ---
 

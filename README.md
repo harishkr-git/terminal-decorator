@@ -6,7 +6,9 @@ A colourful, themeable prompt for **zsh**. See your folder, git branch, Python a
 Node versions, failed commands and slow commands without typing anything. Pick a
 look from a live menu, and every open terminal switches to it.
 
-![A terminal with a greeting box, then colourful prompts showing the folder, Python environment, Node version, git branch, a command that took 3 seconds and a command that failed](docs/images/hero.png)
+![A terminal in icy blues with a greeting box, then prompts showing the folder, Python environment, git branch, a command that took 3 seconds and a command that failed](docs/images/hero.png)
+
+*Shown here: the `glacier` flavour. Get it with `td flavour glacier`, or pick from 10 more.*
 
 ```zsh
 git clone https://github.com/harishkr-git/terminal-decorator.git
@@ -85,6 +87,13 @@ or `td layout twoline-plain`.
 
 ![The one-line, framed two-line and plain two-line layouts](docs/images/layouts.png)
 
+### 3 icons
+
+Start your prompt with the Apple, Windows or Linux logo, using `td icon linux`. It
+works with every theme.
+
+![The same prompt starting with the Apple logo, the Windows logo and the Linux penguin](docs/images/icons.png)
+
 ### Mix and match
 
 The left and right sides have their own shape and colours, so there are over
@@ -107,8 +116,11 @@ left alone. Prefer not to be asked? Run `td set autovenv off`.
 
 ## Install
 
-**You need** macOS and zsh, which is the default shell on any recent Mac. The
-installer is written to work on Linux too, although the logo is still an Apple.
+**You need** macOS, zsh (the default shell on any recent Mac) and a font that has the
+icons. The installer adds a free one, **Cascadia Code NF**, for you. Any other
+[Nerd Font](https://www.nerdfonts.com) works too, but plain *Cascadia Code* doesn't.
+
+The installer is written to work on Linux too. Run `td icon linux` there to get the penguin.
 
 ```zsh
 git clone https://github.com/harishkr-git/terminal-decorator.git
@@ -131,8 +143,11 @@ The installer:
 | VS Code | `"terminal.integrated.fontFamily": "Cascadia Code NF"` in `settings.json` |
 | Alacritty / kitty / WezTerm | `font.normal.family` / `font_family` / `font = wezterm.font("Cascadia Code NF")` |
 
-**To update**, run `git pull` and then `./install.sh` again. Your own themes and
-saved choices are never overwritten.
+**To update**, run `td update`. It installs the latest
+[release](https://github.com/harishkr-git/terminal-decorator/releases) and keeps your own
+themes and saved choices. The first terminal you open each day checks GitHub for a new
+version in the background and tells you if there is one. It never installs anything by
+itself. To stop the daily check, run `td set updatecheck off`.
 
 <details>
 <summary><b>Installer options</b></summary>
@@ -146,6 +161,7 @@ saved choices are never overwritten.
 --font-size N      Font size for that profile (default: 12)
 --no-less-fix      Don't add LESSUTFCHARDEF (lets `less` show the icons)
 --switch-shell     If your login shell isn't zsh, switch it to zsh
+--files-only       Only copy the theme files (used by `td update`)
 --uninstall        Remove the hook from ~/.zshrc (asks before deleting installed files)
 -y, --yes          Answer yes to every question
 ```
@@ -178,18 +194,21 @@ and *Cascadia Code PL* don't: they're missing the icons.
 
 ```zsh
 td                            # the picker, with live preview
-td gallery                    # preview everything (or: flavours, shapes, colors)
+td gallery                    # preview everything (or: flavours, shapes, colors, icons)
 td random                     # surprise me
 
 td flavour cyberpunk          # a complete look
 td shape round                # both sides
 td colors frost               # both sides
 td layout twoline             # oneline, twoline or twoline-plain
+td icon linux                 # apple, windows or linux
 td set right-shape slant      # any single setting
 
 td show                       # your current settings
 td list                       # every setting and its options
 td reset                      # back to the defaults
+td update                     # get the latest release
+td version                    # which version you have
 ```
 
 Choices are saved in `~/.config/terminal-decorator/theme.zsh` and reach every open
@@ -206,6 +225,7 @@ Change these in `td`, or with `td set <setting> <value>`.
 | `left-shape`, `right-shape` | `flame` | Shape of each side |
 | `left-colors`, `right-colors` | `arcade`, `neon` | Colours of each side |
 | `layout` | `oneline` | `oneline`, `twoline` or `twoline-plain` |
+| `icon` | `apple` | The logo at the start of the prompt and in the greeting box: `apple`, `windows` or `linux` |
 | `banner` | on | The greeting box in new terminals: date, battery, uptime and versions |
 | `context` | on | The SSH, root, Python and Node labels |
 | `timecolors` | on | The clock follows your colours by day, turns orange from 5 pm and indigo from 9 pm to 6 am |
@@ -213,6 +233,7 @@ Change these in `td`, or with `td set <setting> <value>`.
 | `gitstatus` | on | The uncommitted-changes dot and the `↑` `↓` counts. Turn it off to show only the branch, which is faster in huge repos |
 | `transient` | off | Shrinks finished prompts to a single `❯`, for tidy scrollback |
 | `autovenv` | on | Asks to activate a project's `.venv` when you enter it |
+| `updatecheck` | on | Checks GitHub for a new release once a day, and tells you if there is one |
 | `took-after` | 2 | Show the duration for commands that take at least this many seconds (`0` = always) |
 
 ---

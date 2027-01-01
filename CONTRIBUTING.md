@@ -75,7 +75,7 @@ for i in {0..255}; do print -Pn "%K{$i}  %k%F{$i}${(l:3::0:)i}%f "; (( (i+1) % 8
 
 | Key | Used for |
 |---|---|
-| `apple_bg` `apple_fg` | the first (Apple logo) segment |
+| `apple_bg` `apple_fg` | the first segment (the Apple, Windows or Linux logo) |
 | `dir_bg` `dir_fg` | the folder segment; `dir` is also the theme's **accent** colour (the `❯` arrow, banner border, picker highlights) |
 | `git_bg` `git_fg` | git branch, clean repo |
 | `dirty_bg` `dirty_fg` | git branch, uncommitted changes |
@@ -182,7 +182,8 @@ td_flavour sunset-drive \
 | `left-shape`, `right-shape` | any shape name |
 | `left-colors`, `right-colors` | any palette name |
 | `layout` | `oneline`, `twoline`, `twoline-plain` |
-| `banner`, `context`, `timecolors`, `tabtitle`, `gitstatus`, `transient`, `autovenv` | `on` / `off` |
+| `icon` | `apple`, `windows`, `linux` |
+| `banner`, `context`, `timecolors`, `tabtitle`, `gitstatus`, `transient`, `autovenv`, `updatecheck` | `on` / `off` |
 | `took-after` | `0 1 2 3 5 10 30` |
 
 Settings you leave out stay as they are when the flavour is applied. The
@@ -224,3 +225,19 @@ Install your working copy in place so edits apply immediately:
 ```zsh
 ./install.sh --link --skip-font --skip-terminal
 ```
+
+---
+
+## Releasing (maintainers)
+
+`td update` and the daily check use the latest GitHub release, so people get a change only once
+it's released.
+
+1. Set `TD_VERSION` in `decorator.zsh` to the new version (`X.Y.Z`), then commit and push.
+2. Publish it with a matching tag:
+
+```zsh
+gh release create vX.Y.Z --title vX.Y.Z --generate-notes
+```
+
+The tag must be `v` followed by `TD_VERSION`. If they differ, `td update` refuses to install it.

@@ -17,6 +17,7 @@ zmodload zsh/datetime zsh/mapfile zsh/zselect 2>/dev/null
 zmodload -F zsh/stat b:zstat 2>/dev/null
 autoload -Uz add-zsh-hook add-zle-hook-widget
 
+typeset -g TD_VERSION=1.0.0      # must match the release tag (v1.0.0); `td update` checks it
 typeset -g TD_HOME=${${(%):-%x}:A:h}
 typeset -g TD_USER_DIR=${XDG_CONFIG_HOME:-$HOME/.config}/terminal-decorator
 typeset -g TD_CONFIG=$TD_USER_DIR/theme.zsh
@@ -25,24 +26,29 @@ typeset -g TD_CONFIG=$TD_USER_DIR/theme.zsh
 #  Settings table (what `td` can change)
 # ═════════════════════════════════════════════════════════════════════════════
 typeset -ga TD_LAYOUTS=(oneline twoline twoline-plain)
+typeset -ga TD_ICONS=(apple windows linux)
 typeset -ga TD_DURATIONS=(0 1 2 3 5 10 30)
 
-typeset -ga _td_keys=(left-shape left-colors right-shape right-colors layout
-                      banner context timecolors tabtitle gitstatus transient autovenv took-after)
+typeset -ga _td_keys=(left-shape left-colors right-shape right-colors layout icon
+                      banner context timecolors tabtitle gitstatus transient autovenv updatecheck took-after)
 typeset -gA _td_var=(left-shape TD_LSHAPE  left-colors TD_LPAL  right-shape TD_RSHAPE
-                     right-colors TD_RPAL  layout TD_LAYOUT  banner TD_BANNER
+                     right-colors TD_RPAL  layout TD_LAYOUT  icon TD_ICON  banner TD_BANNER
                      context TD_CONTEXT  timecolors TD_TIMECOLORS  tabtitle TD_TAB_TITLE
                      gitstatus TD_GIT_STATUS  transient TD_TRANSIENT  autovenv TD_AUTO_VENV
+                     updatecheck TD_UPDATE_CHECK
                      took-after TD_MIN_DURATION)
 typeset -gA _td_opts=(left-shape TD_SHAPES  right-shape TD_SHAPES  left-colors TD_PALETTES
-                      right-colors TD_PALETTES  layout TD_LAYOUTS  took-after TD_DURATIONS)
+                      right-colors TD_PALETTES  layout TD_LAYOUTS  icon TD_ICONS
+                      took-after TD_DURATIONS)
 typeset -gA _td_label=(flavour "Flavour (complete preset)"
                        left-shape "Left shape"  left-colors "Left colours"
                        right-shape "Right shape"  right-colors "Right colours"  layout "Layout"
+                       icon "Icon (apple, windows or linux)"
                        banner "Startup banner"  context "Context segments (venv/node/ssh)"
                        timecolors "Time-of-day clock colours"  tabtitle "Tab title"
                        gitstatus "Git dirty dot + ahead/behind"  transient "Transient prompt"
                        autovenv "Ask to activate .venv folders"
+                       updatecheck "Check for updates once a day"
                        took-after "Show 'took' after (seconds)")
 
 # ═════════════════════════════════════════════════════════════════════════════
@@ -147,17 +153,18 @@ if [[ -r $TD_CONFIG ]]; then
 fi
 : ${TD_LSHAPE:=flame}  ${TD_LPAL:=arcade}
 : ${TD_RSHAPE:=flame}  ${TD_RPAL:=neon}
-: ${TD_LAYOUT:=oneline}
+: ${TD_LAYOUT:=oneline} ${TD_ICON:=apple}
 : ${TD_BANNER:=1} ${TD_CONTEXT:=1} ${TD_TIMECOLORS:=1} ${TD_TAB_TITLE:=1}
 : ${TD_GIT_STATUS:=1} ${TD_TRANSIENT:=0} ${TD_MIN_DURATION:=2}
-: ${TD_AUTO_VENV:=1}
+: ${TD_AUTO_VENV:=1} ${TD_UPDATE_CHECK:=1}
 : ${TD_GIT_UNTRACKED:=normal}      # "no" = faster git status in huge repos
 
 # context segment colours (same in every palette)
 typeset -g TD_SSH_BG=208 TD_ROOT_BG=160 TD_PY_BG=99 TD_NODE_BG=71
 
 # ── Glyphs (Nerd Font) ──────────────────────────────────────────────────────
-typeset -g TD_I_APPLE=$'\uf179'   TD_I_HOME=$'\uf015'   TD_I_FOLDER=$'\uf07c'
+typeset -gA TD_I_OS=(apple $'\uf179'  windows $'\uf17a'  linux $'\uf17c')     # the `icon` setting
+typeset -g TD_I_HOME=$'\uf015'   TD_I_FOLDER=$'\uf07c'
 typeset -g TD_I_BRANCH=$'\uf418'  TD_I_DIRTY=$'\uf111'
 typeset -g TD_I_PY=$'\ue73c'      TD_I_NODE=$'\ue718'
 typeset -g TD_I_SSH=$'\uf120'     TD_I_ROOT=$'\uf0e7'
@@ -345,12 +352,13 @@ _td_build() {
   (( ${TD_PALETTES[(Ie)$TD_LPAL]} ))   || TD_LPAL=$TD_PALETTES[1]
   (( ${TD_PALETTES[(Ie)$TD_RPAL]} ))   || TD_RPAL=$TD_PALETTES[1]
   (( ${TD_LAYOUTS[(Ie)$TD_LAYOUT]} ))  || TD_LAYOUT=oneline
+  (( ${TD_ICONS[(Ie)$TD_ICON]} ))      || TD_ICON=apple
 
   local l=$TD_LPAL r=$TD_RPAL
   local -a _td_ls _td_rs
 
   # left
-  _td_ls+=($TD_PAL[${l}:apple_bg] $TD_PAL[${l}:apple_fg] $TD_I_APPLE)
+  _td_ls+=($TD_PAL[${l}:apple_bg] $TD_PAL[${l}:apple_fg] $TD_I_OS[$TD_ICON])
   local dbg=$TD_PAL[${l}:dir_bg] dfg=$TD_PAL[${l}:dir_fg]
   if [[ -n $_td_dirtxt ]]; then         _td_ls+=($dbg $dfg "$_td_dirtxt")
   elif [[ $PWD == $HOME ]]; then        _td_ls+=($dbg $dfg "$TD_I_HOME ~")
@@ -436,6 +444,7 @@ _td_precmd() {
     fi
   fi
 
+  [[ -n $_td_update_pending ]] && _td_update_notice
   _td_venv
   _td_git
   _td_build
@@ -497,7 +506,7 @@ _td_banner() {
   _td_acc $TD_LPAL dir;   cd=$REPLY
   _td_acc $TD_LPAL git;   cg=$REPLY
 
-  local l1="%F{$ca}$TD_I_APPLE%f  %B$greet, %n%b"
+  local l1="%F{$ca}${TD_I_OS[$TD_ICON]:-$TD_I_OS[apple]}%f  %B$greet, %n%b"
   local r1="%F{244}$TD_I_CAL %D{%a %d %b}%f"
   local l2=
   [[ -n $batt ]] && l2+="$batt   "
@@ -647,7 +656,7 @@ _td_pick_draw() {
     else
       print -P -- "  %F{250}${(r:40:)_td_label[$k]}%f   $v  $n"
     fi
-    (( i == 1 || i == 6 )) && print
+    (( i == 1 || i == 7 )) && print
   done
 }
 
@@ -692,7 +701,7 @@ _td_pick() {
   fi
 }
 
-_td_gallery() {   # [shapes|colors|flavours]
+_td_gallery() {   # [shapes|colors|flavours|icons]
   # settings are global (td_set writes them with typeset -g): snapshot & restore
   local -A snap; local k
   for k in $_td_keys; do snap[$k]=${(P)_td_var[$k]}; done
@@ -726,6 +735,14 @@ _td_gallery_body() {
     print -P "\n%B── Colours%b %F{244}(td colors <name> · with shapes $TD_LSHAPE / $TD_RSHAPE)%f"
     for x in $TD_PALETTES; do
       TD_LPAL=$x TD_RPAL=$x
+      print -P "\n%F{244}$x%f"; _td_sample 0 1 2 "12s" "git status"
+    done
+    TD_LPAL=$lp0 TD_RPAL=$rp0
+  fi
+  if [[ -z $1 || $1 == icon* ]]; then
+    print -P "\n%B── Icons%b %F{244}(td icon <name>)%f"
+    for x in $TD_ICONS; do
+      TD_ICON=$x
       print -P "\n%F{244}$x%f"; _td_sample 0 1 2 "12s" "git status"
     done
   fi
@@ -792,6 +809,76 @@ _td_new() {
   esac
 }
 
+# ── Updates, from GitHub releases ───────────────────────────────────────────
+typeset -g _td_repo=https://github.com/harishkr-git/terminal-decorator
+typeset -g _td_update_file=$TD_USER_DIR/update-check     # "<day> <latest version>"
+typeset -g _td_update_pending=
+
+_td_latest() {   # → REPLY = latest version; fails with 1 = unreachable, 2 = no release
+  local url
+  # /releases/latest redirects to /releases/tag/vX.Y.Z
+  url=$(command curl -fsSL --max-time 15 -o /dev/null -w '%{url_effective}' $_td_repo/releases/latest 2>/dev/null) || return 1
+  REPLY=${url##*/releases/tag/v}
+  [[ $REPLY =~ '^[0-9]+\.[0-9]+\.[0-9]+$' ]] || return 2
+}
+
+# First terminal of the day: look up the latest version in the background, so
+# startup never waits. Only tells you about it; `td update` does the installing.
+_td_daily_check() {
+  (( TD_UPDATE_CHECK && $+commands[curl] )) &&
+    [[ -t 0 && -t 1 && -e $TD_HOME/.installed-by-terminal-decorator ]] || return 0
+  local day; strftime -s day %Y-%m-%d $EPOCHSECONDS
+  [[ ${mapfile[$_td_update_file]} == $day* ]] && return 0
+  command mkdir -p $TD_USER_DIR 2>/dev/null && print -r -- $day 2>/dev/null >| $_td_update_file || return 0
+  _td_update_pending=1
+  ( { _td_latest || REPLY=-; print -r -- "$day $REPLY" >| $_td_update_file } </dev/null >/dev/null 2>&1 &! )
+}
+
+_td_update_notice() {   # before a prompt, until the background lookup has answered
+  local -a f; f=(${=mapfile[$_td_update_file]})
+  (( $#f >= 2 )) || return 0
+  _td_update_pending=
+  autoload -Uz is-at-least
+  [[ $f[2] == - ]] || is-at-least $f[2] $TD_VERSION ||
+    print -P "\n%F{220}↑%f terminal-decorator $f[2] is available (you have $TD_VERSION). Run %Btd update%b"
+}
+
+_td_update() {   # install the latest release over this copy
+  local new tmp
+  if [[ ! -e $TD_HOME/.installed-by-terminal-decorator ]]; then
+    _td_warn "this copy wasn't made by install.sh. Update its folder with: git pull"; return 1
+  fi
+  if (( ! $+commands[curl] )); then _td_warn "curl is needed to update"; return 1; fi
+
+  print "Checking for updates…"
+  _td_latest
+  case $? in
+    0) new=$REPLY ;;
+    1) _td_warn "couldn't reach GitHub. Nothing was changed."; return 1 ;;
+    *) _td_warn "no release found. Nothing was changed."; return 1 ;;
+  esac
+  autoload -Uz is-at-least
+  if is-at-least $new $TD_VERSION; then print "You're up to date ($TD_VERSION)."; return 0; fi
+
+  print "Updating $TD_VERSION → $new"
+  tmp=$(mktemp -d) || return 1
+  {
+    # check the download is complete and is the version we asked for before installing
+    if ! { command mkdir $tmp/src &&
+           command curl -fsSL --max-time 120 -o $tmp/src.tgz $_td_repo/archive/refs/tags/v$new.tar.gz 2>/dev/null &&
+           command tar -xzf $tmp/src.tgz -C $tmp/src --strip-components 1 2>/dev/null &&
+           command grep -q "^typeset -g TD_VERSION=$new " $tmp/src/decorator.zsh 2>/dev/null &&
+           command zsh -n $tmp/src/decorator.zsh 2>/dev/null }; then
+      _td_warn "the download failed or looks wrong. Nothing was changed."; return 1
+    fi
+    if ! command bash $tmp/src/install.sh --files-only --dir $TD_HOME >/dev/null; then
+      _td_warn "the update didn't finish. Run 'td update' again."; return 1
+    fi
+  } always { command rm -rf -- $tmp }
+  print -P "%F{83}✔%f updated to $new. Open a new terminal or run: exec zsh"
+  print "  What's new: $_td_repo/releases/tag/v$new"
+}
+
 td() {
   local k
   case $1 in
@@ -800,6 +887,7 @@ td() {
     shape)    _td_set left-shape $2 && _td_set right-shape $2 && _td_save ;;
     colors|colours) _td_set left-colors $2 && _td_set right-colors $2 && _td_save ;;
     layout)   _td_set layout $2 && _td_save ;;
+    icon)     _td_set icon $2 && _td_save ;;
     flavour|flavor)
       if [[ -z $2 ]]; then _td_flavour_current; print "current: $REPLY"; print "available: ${(j:, :)TD_FLAVOURS}"
       else _td_flavour_apply $2 && _td_save; fi ;;
@@ -820,22 +908,26 @@ td() {
     reset)
       rm -f $TD_CONFIG
       TD_BANNER=1 TD_CONTEXT=1 TD_TIMECOLORS=1 TD_TAB_TITLE=1 TD_GIT_STATUS=1
-      TD_TRANSIENT=0 TD_AUTO_VENV=1 TD_MIN_DURATION=2 TD_LAYOUT=oneline
+      TD_TRANSIENT=0 TD_AUTO_VENV=1 TD_UPDATE_CHECK=1 TD_MIN_DURATION=2 TD_LAYOUT=oneline TD_ICON=apple
       TD_LSHAPE=flame TD_LPAL=arcade TD_RSHAPE=flame TD_RPAL=neon
       print "Reset to defaults." ;;
     banner)   _td_banner ;;
+    update)   _td_update ;;
+    version)  print "terminal-decorator $TD_VERSION" ;;
     *)
       cat <<'EOF'
 td                          interactive picker with live preview
-td gallery [flavours|shapes|colors]   preview everything side by side
+td gallery [flavours|shapes|colors|icons]   preview everything side by side
 td flavour <name>           apply a complete preset    e.g. td flavour cyberpunk
 td shape   <name>           set both sides             e.g. td shape round
 td colors  <name>           set both sides             e.g. td colors frost
 td layout  <name>           oneline | twoline | twoline-plain
+td icon    <name>           apple | windows | linux
 td set <setting> <value>    one setting                e.g. td set right-shape slant
 td random                   surprise me
 td show | list              current settings | every setting and its options
 td reset                    back to defaults
+td update | version         get the latest release | show this version
 
 Making your own (written to ~/.config/terminal-decorator/):
 td new palette <name> [based-on]    copy a colour scheme to edit
@@ -856,3 +948,4 @@ add-zsh-hook precmd  _td_precmd
 add-zle-hook-widget zle-line-finish _td_line_finish 2>/dev/null
 _td_acc $TD_LPAL dir; typeset -g _td_accent=$REPLY
 (( TD_BANNER )) && [[ -z $_TD_BANNER_SHOWN ]] && { _td_banner; export _TD_BANNER_SHOWN=1 }
+_td_daily_check
